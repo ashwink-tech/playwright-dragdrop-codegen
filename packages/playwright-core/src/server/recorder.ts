@@ -581,25 +581,49 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
 
   private _extractNameFromSelector(selector: string): string | undefined {
     try {
-      // Try to extract text from role-based selectors like getByRole('button', { name: 'Sign In' })
-      const roleNameMatch = selector.match(/getByRole\(['"](\w+)['"],\s*\{[^}]*name:\s*['"]([^'"]+)['"]/);
-      if (roleNameMatch)
-        return roleNameMatch[2];
+      // Parse the internal selector format
+      const { parseSelector } = require('../utils/isomorphic/selectorParser');
+      const parsed = parseSelector(selector);
 
-      // Try to extract from getByText
-      const textMatch = selector.match(/getByText\(['"]([^'"]+)['"]/);
-      if (textMatch)
-        return textMatch[1];
+      // Look through the selector parts for name/text information
+      for (const part of parsed.parts) {
+        // Handle internal:role with name attribute
+        if (part.name === 'internal:role') {
+          const body = part.body as string;
+          const nameMatch = body.match(/\[name=["']?([^"'\]]+)["']?\]/i);
+          if (nameMatch)
+            return nameMatch[1];
+        }
 
-      // Try to extract from getByLabel
-      const labelMatch = selector.match(/getByLabel\(['"]([^'"]+)['"]/);
-      if (labelMatch)
-        return labelMatch[1];
+        // Handle internal:text
+        if (part.name === 'internal:text') {
+          const body = part.body as string;
+          // Remove quotes if present
+          return body.replace(/^["']|["']$/g, '');
+        }
 
-      // Try to extract from getByPlaceholder
-      const placeholderMatch = selector.match(/getByPlaceholder\(['"]([^'"]+)['"]/);
-      if (placeholderMatch)
-        return placeholderMatch[1];
+        // Handle internal:label
+        if (part.name === 'internal:label') {
+          const body = part.body as string;
+          return body.replace(/^["']|["']$/g, '');
+        }
+
+        // Handle internal:attr with placeholder
+        if (part.name === 'internal:attr') {
+          const body = part.body as string;
+          const placeholderMatch = body.match(/\[placeholder=["']?([^"'\]]+)["']?\]/i);
+          if (placeholderMatch)
+            return placeholderMatch[1];
+
+          const titleMatch = body.match(/\[title=["']?([^"'\]]+)["']?\]/i);
+          if (titleMatch)
+            return titleMatch[1];
+
+          const altMatch = body.match(/\[alt=["']?([^"'\]]+)["']?\]/i);
+          if (altMatch)
+            return altMatch[1];
+        }
+      }
 
       return undefined;
     } catch (e) {
