@@ -66,6 +66,11 @@ export class JavaScriptLanguageGenerator implements LanguageGenerator {
     if (signals.download)
       formatter.add(`const download${signals.download.downloadAlias}Promise = ${pageAlias}.waitForEvent('download');`);
 
+    // Add comment before action if description is available
+    if (actionInContext.description) {
+      formatter.add(`// ${actionInContext.description}`);
+    }
+
     formatter.add(wrapWithStep(actionInContext.description, this._generateActionCall(subject, actionInContext)));
 
     if (signals.popup)
