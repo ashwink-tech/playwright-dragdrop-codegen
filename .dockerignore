@@ -1,0 +1,16 @@
+# Git
+.git
+.gitignore
+.github
+
+# IDE
+.vscode
+.idea
+*.swp
+
+# Logs
+*.log
+
+# Large unnecessary directories
+browser_patches
+output

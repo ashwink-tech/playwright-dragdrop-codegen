@@ -581,52 +581,61 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
 
   private _extractNameFromSelector(selector: string): string | undefined {
     try {
-      // Parse the internal selector format
-      const { parseSelector } = require('../utils/isomorphic/selectorParser');
+      // Import parseSelector and parseAttributeSelector
+      const { parseSelector, parseAttributeSelector } = require('../utils/isomorphic/selectorParser');
       const parsed = parseSelector(selector);
+
+      // Debug: log selector and parsed result (remove after testing)
+      if (process.env.DEBUG_CODEGEN) {
+        console.log('[DEBUG] Selector:', selector);
+        console.log('[DEBUG] Parsed parts:', parsed.parts.map((p: any) => ({ name: p.name, body: p.body })));
+      }
 
       // Look through the selector parts for name/text information
       for (const part of parsed.parts) {
-        // Handle internal:role with name attribute
+        // Handle internal:role with name attribute using parseAttributeSelector
         if (part.name === 'internal:role') {
-          const body = part.body as string;
-          const nameMatch = body.match(/\[name=["']?([^"'\]]+)["']?\]/i);
-          if (nameMatch)
-            return nameMatch[1];
+          const attrSelector = parseAttributeSelector(part.body as string, true);
+          for (const attr of attrSelector.attributes) {
+            if (attr.name === 'name') {
+              const name = typeof attr.value === 'string' ? attr.value : String(attr.value);
+              if (process.env.DEBUG_CODEGEN) console.log('[DEBUG] Found name in role:', name);
+              return name;
+            }
+          }
         }
 
-        // Handle internal:text
+        // Handle internal:text - body is the text directly
         if (part.name === 'internal:text') {
-          const body = part.body as string;
-          // Remove quotes if present
-          return body.replace(/^["']|["']$/g, '');
+          const text = part.body as string;
+          if (process.env.DEBUG_CODEGEN) console.log('[DEBUG] Found text:', text);
+          return text;
         }
 
-        // Handle internal:label
+        // Handle internal:label - body is the label directly
         if (part.name === 'internal:label') {
-          const body = part.body as string;
-          return body.replace(/^["']|["']$/g, '');
+          const label = part.body as string;
+          if (process.env.DEBUG_CODEGEN) console.log('[DEBUG] Found label:', label);
+          return label;
         }
 
-        // Handle internal:attr with placeholder
+        // Handle internal:attr with placeholder/title/alt using parseAttributeSelector
         if (part.name === 'internal:attr') {
-          const body = part.body as string;
-          const placeholderMatch = body.match(/\[placeholder=["']?([^"'\]]+)["']?\]/i);
-          if (placeholderMatch)
-            return placeholderMatch[1];
-
-          const titleMatch = body.match(/\[title=["']?([^"'\]]+)["']?\]/i);
-          if (titleMatch)
-            return titleMatch[1];
-
-          const altMatch = body.match(/\[alt=["']?([^"'\]]+)["']?\]/i);
-          if (altMatch)
-            return altMatch[1];
+          const attrSelector = parseAttributeSelector(part.body as string, true);
+          for (const attr of attrSelector.attributes) {
+            if (attr.name === 'placeholder' || attr.name === 'title' || attr.name === 'alt') {
+              const value = typeof attr.value === 'string' ? attr.value : String(attr.value);
+              if (process.env.DEBUG_CODEGEN) console.log(`[DEBUG] Found ${attr.name}:`, value);
+              return value;
+            }
+          }
         }
       }
 
+      if (process.env.DEBUG_CODEGEN) console.log('[DEBUG] No name found');
       return undefined;
     } catch (e) {
+      if (process.env.DEBUG_CODEGEN) console.error('[DEBUG] Error parsing selector:', e);
       return undefined;
     }
   }
