@@ -605,16 +605,24 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
           }
         }
 
-        // Handle internal:text - body is the text directly
+        // Handle internal:text - body is the text directly (may be quoted)
         if (part.name === 'internal:text') {
-          const text = part.body as string;
+          let text = part.body as string;
+          // Remove surrounding quotes if present
+          if ((text.startsWith('"') && text.endsWith('"')) || (text.startsWith("'") && text.endsWith("'"))) {
+            text = text.slice(1, -1);
+          }
           if (process.env.DEBUG_CODEGEN) console.log('[DEBUG] Found text:', text);
           return text;
         }
 
-        // Handle internal:label - body is the label directly
+        // Handle internal:label - body is the label directly (may be quoted)
         if (part.name === 'internal:label') {
-          const label = part.body as string;
+          let label = part.body as string;
+          // Remove surrounding quotes if present
+          if ((label.startsWith('"') && label.endsWith('"')) || (label.startsWith("'") && label.endsWith("'"))) {
+            label = label.slice(1, -1);
+          }
           if (process.env.DEBUG_CODEGEN) console.log('[DEBUG] Found label:', label);
           return label;
         }
