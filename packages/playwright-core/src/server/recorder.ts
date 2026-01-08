@@ -518,12 +518,102 @@ export class Recorder extends EventEmitter<RecorderEventMap> implements Instrume
     return this._params.testIdAttributeName || this._context.selectors().testIdAttributeName() || 'data-testid';
   }
 
+  private _generateActionDescription(action: actions.Action): string | undefined {
+    try {
+      switch (action.name) {
+        case 'click': {
+          const clickAction = action as actions.ClickAction;
+          const selector = clickAction.selector;
+          const name = this._extractNameFromSelector(selector);
+          if (clickAction.clickCount === 2)
+            return name ? `double-click "${name}"` : 'double-click';
+          return name ? `click "${name}"` : 'click';
+        }
+        case 'fill': {
+          const fillAction = action as actions.FillAction;
+          const name = this._extractNameFromSelector(fillAction.selector);
+          return name ? `fill "${name}"` : 'fill';
+        }
+        case 'press': {
+          const pressAction = action as actions.PressAction;
+          const name = this._extractNameFromSelector(pressAction.selector);
+          if (name)
+            return `press ${pressAction.key} in "${name}"`;
+          return `press ${pressAction.key}`;
+        }
+        case 'check': {
+          const checkAction = action as actions.CheckAction;
+          const name = this._extractNameFromSelector(checkAction.selector);
+          return name ? `check "${name}"` : 'check';
+        }
+        case 'uncheck': {
+          const uncheckAction = action as actions.UncheckAction;
+          const name = this._extractNameFromSelector(uncheckAction.selector);
+          return name ? `uncheck "${name}"` : 'uncheck';
+        }
+        case 'select': {
+          const selectAction = action as actions.SelectAction;
+          const name = this._extractNameFromSelector(selectAction.selector);
+          return name ? `select in "${name}"` : 'select';
+        }
+        case 'hover': {
+          const hoverAction = action as actions.HoverAction;
+          const name = this._extractNameFromSelector(hoverAction.selector);
+          return name ? `hover over "${name}"` : 'hover';
+        }
+        case 'navigate':
+          return 'navigate';
+        case 'openPage':
+          return 'open page';
+        case 'closePage':
+          return 'close page';
+        case 'setInputFiles':
+          return 'upload files';
+        case 'dragAndDrop':
+          return 'drag and drop';
+        default:
+          return undefined;
+      }
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  private _extractNameFromSelector(selector: string): string | undefined {
+    try {
+      // Try to extract text from role-based selectors like getByRole('button', { name: 'Sign In' })
+      const roleNameMatch = selector.match(/getByRole\(['"](\w+)['"],\s*\{[^}]*name:\s*['"]([^'"]+)['"]/);
+      if (roleNameMatch)
+        return roleNameMatch[2];
+
+      // Try to extract from getByText
+      const textMatch = selector.match(/getByText\(['"]([^'"]+)['"]/);
+      if (textMatch)
+        return textMatch[1];
+
+      // Try to extract from getByLabel
+      const labelMatch = selector.match(/getByLabel\(['"]([^'"]+)['"]/);
+      if (labelMatch)
+        return labelMatch[1];
+
+      // Try to extract from getByPlaceholder
+      const placeholderMatch = selector.match(/getByPlaceholder\(['"]([^'"]+)['"]/);
+      if (placeholderMatch)
+        return placeholderMatch[1];
+
+      return undefined;
+    } catch (e) {
+      return undefined;
+    }
+  }
+
   private async _createActionInContext(frame: Frame, action: actions.Action): Promise<actions.ActionInContext> {
     const frameDescription = await this._describeFrame(frame);
+    const description = this._generateActionDescription(action);
     const actionInContext: actions.ActionInContext = {
       frame: frameDescription,
       action,
-      description: undefined,
+      description,
       startTime: monotonicTime(),
     };
     return actionInContext;
